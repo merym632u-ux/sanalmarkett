@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Sanal Market</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f3f3f3;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+
+        #cart {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            font-size: 18px;
+        }
+
+        .products-container {
+            text-align: center;
+            margin-top: 80px;
+        }
+
+        .product-card {
+            display: inline-block;
+            width: 200px;
+            background-color: #fff;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 10px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .product-card img {
+            width: 100%;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        .add-to-cart {
+            padding: 10px;
+            margin-top: 5px;
+            width: 100%;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            color: white;
+            background-color: #ff9800;
+        }
+
+        .cart-panel {
+            position: fixed;
+            top: 60px;
+            right: 20px;
+            width: 350px;
+            max-height: 500px;
+            background-color: #fff;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            overflow-y: auto;
+            padding: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            display: none; /* Başta gizli */
+        }
+
+        .cart-panel h2 {
+            text-align: center;
+        }
+
+        .cart-item {
+            display: flex;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+
+        .cart-item img {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            margin-right: 10px;
+            border-radius: 5px;
+        }
+
+        .cart-item-details {
+            flex: 1;
+        }
+
+        .cart-item-details span {
+            display: block;
+        }
+
+        .remove-btn {
+            background-color: red;
+            color: white;
+            border: none;
+            padding: 3px 6px;
+            cursor: pointer;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+
+        /* Ödeme popup */
+        #paymentOverlay {
+            display: none;
+            position: fixed;
+            top:0; left:0;
+            width:100%; height:100%;
+            background: rgba(0,0,0,0.7);
+            justify-content:center;
+            align-items:center;
+        }
+
+        #paymentOverlay .payment-box {
+            background: white;
+            width: 320px;
+            padding: 20px;
+            border-radius: 12px;
+        }
+
+        #paymentOverlay input {
+            width: 100%;
+            padding: 10px;
+            margin-top: 8px;
+            box-sizing: border-box;
+        }
+
+        #paymentOverlay button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            color: white;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        #paymentOverlay .confirm-btn { background: #28a745; }
+        #paymentOverlay .cancel-btn { background: #d9534f; }
+
+    </style>
+</head>
+<body>
+
+<h1>Sanal Market</h1>
+
+<div id="cart">
+    🛒 Sepet: <span id="cartCount">0</span> ürün
+</div>
+
+<div id="cartPanel" class="cart-panel">
+    <h2>Sepetiniz</h2>
+    <div id="cartItems"></div>
+    <div id="cartTotal">Toplam: ₺0.00</div>
+    <button onclick="openPayment()" class="add-to-cart" style="background:#28a745; margin-top:10px;">
+        ✔ Siparişi Onayla
+    </button>
+</div>
+
+<div class="products-container"></div>
+
+<div id="paymentOverlay">
+    <div class="payment-box">
+        <h2 style="text-align:center;">Ödeme Bilgileri</h2>
+        <div style="font-weight:bold; margin:10px 0;">
+            Tutar: <span id="payAmount">₺0.00</span>
+        </div>
+        <input id="cardNumber" placeholder="Kart Numarası (16 hane)" maxlength="16">
+        <input id="cardName" placeholder="Kart Sahibi">
+        <input id="cardDate" placeholder="SKT (AA/YY)" maxlength="5">
+        <input id="cardCVV" placeholder="CVV (3 hane)" maxlength="3">
+
+        <button class="confirm-btn" onclick="confirmPayment()">Ödemeyi Tamamla</button>
+        <button class="cancel-btn" onclick="closePayment()">İptal</button>
+    </div>
+</div>
+
+<script>
+let cart = {};
+
+const products = {
+    urun1: { title: "Tat Salatalık Turşu 370 Cc", price: 87.95, img: "images/urun1.jpg", extra: "370 Cc cam kavanoz, doğal yöntemle hazırlanmış", shipping: 12 },
+    urun2: { title: "Dimes Premium %100 Elma Suyu 200 Ml", price: 16, img: "images/urun2.jpg", extra: "200 Ml kutu, katkısız", shipping: 5 },
+    urun3: { title: "Eti Popkek Vişneli Kek 60 G", price: 14, img: "images/urun3.jpg", extra: "60 G, vişneli ve yumuşak", shipping: 3 },
+    urun4: { title: "Ülker Çikolatalı Gofret", price: 8.5, img: "images/urun4.jpg", extra: "25 G, çikolatalı", shipping: 2 },
+    urun5: { title: "Coca-Cola 1 L", price: 22, img: "images/urun5.jpg", extra: "1 L, gazlı içecek", shipping: 5 },
+    urun6: { title: "Eti Browni", price: 6, img: "images/urun6.jpg", extra: "50 G, kakaolu", shipping: 2 },
+    urun7: { title: "Sütaş Süt 1 L", price: 18, img: "images/urun7.jpg", extra: "1 L, taze süt", shipping: 4 },
+    urun8: { title: "Doğadan Bitki Çayı", price: 12, img: "images/urun8.jpg", extra: "20 poşet, organik", shipping: 3 },
+    urun9: { title: "Balparmak Yayla Çiçek Balı 460 G", price: 65, img: "images/urun9.jpg", extra: "Doğal çiçek balı, 460 G cam kavanoz", shipping: 8 },
+    urun10: { title: "Nestle Damak Çikolata", price: 9, img: "images/urun10.jpg", extra: "40 G, fındıklı", shipping: 2 },
+    urun11: { title: "Pringles Classic", price: 28, img: "images/urun11.jpg", extra: "165 G, cips", shipping: 4 },
+    urun12: { title: "Lipton Ice Tea 500 Ml", price: 15, img: "images/urun12.jpg", extra: "500 Ml, buzlu çay", shipping: 3 },
+    urun13: { title: "Knorr Çorba 65 G", price: 7, img: "images/urun13.jpg", extra: "65 G, hazır çorba", shipping: 2 },
+    urun14: { title: "Cappy Portakal Suyu 200 Ml", price: 10, img: "images/urun14.jpg", extra: "%100 meyve suyu, 200 Ml", shipping: 3 },
+};
+
+// Ürünleri ekle
+document.addEventListener("DOMContentLoaded", function() {
+    const container = document.querySelector(".products-container");
+
+    for (let id in products) {
+        const product = products[id];
+
+        const card = document.createElement("div");
+        card.className = "product-card";
+        card.innerHTML = `
+            <img src="${product.img}" alt="${product.title}">
+            <div class="product-name">${product.title}</div>
+            <div class="price">₺${product.price.toFixed(2)}</div>
+            <button class="add-to-cart" onclick="addToCart('${id}')">Sepete Ekle</button>
+        `;
+        container.appendChild(card);
+    }
+});
+
+function addToCart(productId) {
+    if(cart[productId]) cart[productId]++;
+    else cart[productId] = 1;
+    updateCartDisplay();
+}
+
+function removeFromCart(productId) {
+    delete cart[productId];
+    updateCartDisplay();
+}
+
+function updateCartDisplay() {
+    const cartItemsDiv = document.getElementById("cartItems");
+    cartItemsDiv.innerHTML = "";
+
+    let totalCount = 0;
+    let totalPrice = 0;
+
+    for(let id in cart) {
+        const product = products[id];
+        const quantity = cart[id];
+        const subtotal = (product.price + product.shipping) * quantity;
+
+        totalCount += quantity;
+        totalPrice += subtotal;
+
+        const itemDiv = document.createElement("div");
+        itemDiv.className = "cart-item";
+        itemDiv.innerHTML = `
+            <img src="${product.img}" alt="${product.title}">
+            <div class="cart-item-details">
+                <span><b>${product.title}</b></span>
+                <span>Adet: ${quantity}</span>
+                <span>Birim Fiyat: ₺${product.price.toFixed(2)}</span>
+                <span>Kargo: ₺${product.shipping.toFixed(2)}</span>
+                <span>Extra: ${product.extra}</span>
+                <button class="remove-btn" onclick="removeFromCart('${id}')">X</button>
+            </div>
+            <span style="margin-left:5px;">₺${subtotal.toFixed(2)}</span>
+        `;
+        cartItemsDiv.appendChild(itemDiv);
+    }
+
+    document.getElementById("cartCount").innerText = totalCount;
+    document.getElementById("cartTotal").innerText = `Toplam: ₺${totalPrice.toFixed(2)}`;
+
+    // Sepet panelini boşsa gizle
+    document.getElementById("cartPanel").style.display = totalCount > 0 ? "block" : "none";
+}
+
+function openPayment() {
+    document.getElementById("paymentOverlay").style.display = "flex";
+    document.getElementById("payAmount").innerText = document.getElementById("cartTotal").innerText;
+}
+
+function closePayment() {
+    document.getElementById("paymentOverlay").style.display = "none";
+}
+
+function confirmPayment() {
+    const num = document.getElementById("cardNumber").value.trim();
+    const name = document.getElementById("cardName").value.trim();
+    const date = document.getElementById("cardDate").value.trim();
+    const cvv = document.getElementById("cardCVV").value.trim();
+
+    if (!/^\d{16}$/.test(num)) return alert("Kart numarası 16 hane olmalıdır!");
+    if (name.length < 3) return alert("Kart sahibi adını doğru girin!");
+    if (!/^(0[1-9]|1[0-2])\/[0-9]{2}$/.test(date)) return alert("Tarih AA/YY formatında olmalıdır!");
+    if (!/^\d{3}$/.test(cvv)) return alert("CVV 3 hane olmalıdır!");
+
+    alert("Ödeme başarılı! Siparişiniz hazırlanıyor 🎉");
+
+    cart = {};
+    updateCartDisplay();
+    closePayment();
+}
+</script>
+
+</body>
+</html>
